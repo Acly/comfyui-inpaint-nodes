@@ -1,4 +1,4 @@
-"""AnyPaint inference using ComfyUI's native Krea 2 blocks and attention hooks.
+"""AnyPaint and Ostris Edit inference using native Krea 2 blocks and attention hooks.
 
 Reference geometry and isolated K/V attention adapted from krea2-anypaint and
 ComfyUI-Krea2-Ostris-Edit.
@@ -45,8 +45,9 @@ def _register_positions(positions, height, width, target_hw):
 
 
 class AnyPaintPatch:
-    def __init__(self, kv_cache):
+    def __init__(self, kv_cache, mode="anypaint"):
         self.kv_cache = kv_cache
+        self.mode = mode
         self.clear_cache()
 
     def clear_cache(self):
@@ -73,7 +74,9 @@ class AnyPaintPatch:
             ref = comfy.utils.repeat_to_batch_size(ref.to(x), batch)
             image, ids, height, width = dit.process_img(ref, index=index)
             tokens.append(image)
-            positions.append(_register_positions(ids, height, width, target_hw))
+            if self.mode == "anypaint":
+                ids = _register_positions(ids, height, width, target_hw)
+            positions.append(ids)
         hidden = dit.first(torch.cat(tokens, dim=1))
         t0 = dit.tmlp(
             timestep_embedding(torch.zeros_like(timesteps), dit.tdim).unsqueeze(1).to(hidden)
@@ -126,7 +129,8 @@ class AnyPaintPatch:
                     offset += length
                 return {**inputs, "img_ids": ids}
 
-            options = _add_patch(options, "post_input", register)
+            if self.mode == "anypaint":
+                options = _add_patch(options, "post_input", register)
             kwargs["ref_latents_method"] = "index_timestep_zero"
             return executor(x, timesteps, context, attention_mask, ref_latents, options, **kwargs)
 
@@ -164,19 +168,29 @@ class Krea2InpaintModelPatch(io.ComfyNode):
             node_id="INPAINT_Krea2InpaintModelPatch",
             display_name="Krea 2 Inpaint Model Patch",
             category="inpaint",
-            description="Apply after Load LoRA with the Krea 2 AnyPaint adapter.",
-            inputs=[io.Model.Input("model"), io.Boolean.Input("kv_cache", default=True)],
+            description="Apply after Load LoRA with a Krea 2 AnyPaint or Ostris Edit adapter.",
+            inputs=[
+                io.Model.Input("model"),
+                io.Boolean.Input(
+                    "kv_cache",
+                    default=True,
+                    tooltip=("Cache isolated attention K/V. Use only for LoRAs trained with it."),
+                ),
+                io.Combo.Input("mode", ["anypaint", "ostris_edit"], default="anypaint"),
+            ],
             outputs=[io.Model.Output()],
         )
 
     @classmethod
-    def execute(cls, model, kv_cache=True):
+    def execute(cls, model, kv_cache=True, mode="anypaint"):
         from comfy.ldm.krea2.model import SingleStreamDiT
 
+        if mode not in ("anypaint", "ostris_edit"):
+            raise ValueError(f"Unknown Krea 2 patch mode: {mode}")
         if not isinstance(model.get_model_object("diffusion_model"), SingleStreamDiT):
             raise TypeError("Krea 2 Inpaint Model Patch requires a Krea 2 model")
         patched = model.clone()
-        patch = AnyPaintPatch(kv_cache)
+        patch = AnyPaintPatch(kv_cache, mode)
         patched.add_wrapper_with_key(WrappersMP.DIFFUSION_MODEL, "inpaint_krea2", patch.forward)
         patched.add_wrapper_with_key(WrappersMP.OUTER_SAMPLE, "inpaint_krea2", patch.sample)
         return io.NodeOutput(patched)

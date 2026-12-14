@@ -22,7 +22,8 @@ Download models from [lllyasviel/fooocus_inpaint](https://huggingface.co/lllyasv
 
 ## Krea 2 Inpaint
 
-Minimal implementation of the [Krea 2 AnyPaint LoRA by yijunwang2](https://huggingface.co/yijunwang2/krea2-anypaint).
+Minimal implementation of the [Krea 2 AnyPaint LoRA by yijunwang2](https://huggingface.co/yijunwang2/krea2-anypaint),
+with model patching support for general [Ostris Edit LoRAs](https://github.com/ostris/ComfyUI-Krea2-Ostris-Edit).
 
 ### Nodes
 - **Krea 2 Inpaint Model Patch** (`INPAINT_Krea2InpaintModelPatch`): connect the
