@@ -23,13 +23,22 @@ Download models from [lllyasviel/fooocus_inpaint](https://huggingface.co/lllyasv
 ## Krea 2 Inpaint
 
 Minimal implementation of the [Krea 2 AnyPaint LoRA by yijunwang2](https://huggingface.co/yijunwang2/krea2-anypaint),
-with model patching support for general [Ostris Edit LoRAs](https://github.com/ostris/ComfyUI-Krea2-Ostris-Edit).
+with model patching support for general [Ostris Edit LoRAs](https://github.com/ostris/ComfyUI-Krea2-Ostris-Edit)
+and the [Krea 2 Identity Edit LoRA](https://huggingface.co/conradlocke/krea2-identity-edit).
 
 ### Nodes
 - **Krea 2 Inpaint Model Patch** (`INPAINT_Krea2InpaintModelPatch`): connect the
-  model after **Load LoRA**. 
-- **Text Encode Krea 2 Inpaint** (`INPAINT_TextEncodeKrea2Inpaint`): use it to
-  encode the prompt and input image.
+  model after **Load LoRA**. Match `mode` depending on the origin of the LoRA.
+  `reference strength` only works in `identity-edit` mode at the moment.
+- **Text Encode Krea 2 Inpaint** (`INPAINT_TextEncodeKrea2Inpaint`): encodes the
+  prompt and input image. AnyPaint and OstrisEdit typically encode at 384 resolution,
+  IdentityEdit at 768.
+- Use **Set Reference Latent** to add the reference image as latent. Passing it to
+  the encode step is not enough. For inpaint and control-net-like LoRA the reference
+  latent size should match sampling/output latent size. For IdentityEdit it can have
+  a different aspect ratio, but recommended to match longest-edge size. Use multiple
+  of 16 resolutions only.
+
 
 ### Pre-processing
 **Expand Mask** (optional) -> **Fill Masked Area** (neutral).
